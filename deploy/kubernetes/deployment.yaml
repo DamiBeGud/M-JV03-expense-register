@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ba-main-m-jv03-r3
+  namespace: deployflow-test
+  labels: &id001
+    app.kubernetes.io/name: ba-main-m-jv03-r3
+    app.kubernetes.io/managed-by: deployflow
+    app.kubernetes.io/instance: b405c43d-f4bf-444b-ac9b-df7613731ee5
+spec:
+  replicas: 1
+  selector:
+    matchLabels: *id001
+  template:
+    metadata:
+      labels: *id001
+      annotations:
+        deployflow.io/config-sha256: 870a031dd473bc1c28ee0a143c7dc053f96c415faf0e101c7b5d4111cfe63d71
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+      containers:
+      - name: ba-main-m-jv03-r3
+        image: ghcr.io/damibegud/m-jv03-expense-register:58135509f81bd4238d708c3739e3c41660f33234
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8303
+          name: http
+        envFrom:
+        - configMapRef:
+            name: ba-main-m-jv03-r3-config
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-jv03-r3-pg
+              key: DATABASE_URL
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: http
+        startupProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          failureThreshold: 15
+          periodSeconds: 5
+        volumeMounts:
+        - name: runtime-tmp
+          mountPath: /tmp
+      volumes:
+      - name: runtime-tmp
+        emptyDir:
+          sizeLimit: 64Mi
